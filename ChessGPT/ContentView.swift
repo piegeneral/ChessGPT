@@ -1,25 +1,21 @@
 import SwiftUI
+import ChessboardKit
+import ChessKit
 
 struct ContentView: View {
     @AppStorage("coachServerURL") private var coachServerURL = ""
     @State private var tab = 0
-    @State private var selectedSquare: Int?
     @State private var showingCoach = false
     @State private var question = "Explain the current position."
     @State private var answer = ""
     @State private var loading = false
     @State private var error: String?
-
-    private let pieces = [
-        "♜","♞","♝","♛","♚","♝","♞","♜",
-        "♟","♟","♟","♟","♟","♟","♟","♟",
-        "","","","","","","","",
-        "","","","","","","","",
-        "","","","","","","","",
-        "","","","","","","","",
-        "♙","♙","♙","♙","♙","♙","♙","♙",
-        "♖","♘","♗","♕","♔","♗","♘","♖"
-    ]
+    @State private var moveHistory: [String] = []
+    @State private var chessboardModel = ChessboardModel(
+        fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        perspective: .white,
+        allowOpponentMove: true
+    )
 
     private let startingFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -66,33 +62,68 @@ struct ContentView: View {
 
     private var playView: some View {
         ScrollView {
-            VStack(spacing: 13) {
+            VStack(spacing: 12) {
                 HStack {
                     Text("Play").font(.system(size: 22, weight: .bold))
                     Spacer()
-                    Text("RAPID 10 | 5")
+                    Text("LOCAL GAME")
                         .font(.system(size: 10, weight: .heavy))
                         .foregroundStyle(ChessTheme.muted)
                         .padding(9).background(ChessTheme.panel, in: Capsule())
                 }
-                playerRow("ChessGPT", detail: "AI opponent", time: "10:00", icon: "cpu")
-                chessBoard
-                playerRow("You", detail: "White", time: "10:00", icon: "person.fill")
+
+                playerRow("Black", detail: "Opponent", icon: "cpu")
+
+                // A square, width-constrained board prevents independent row sizing
+                // from stretching the grid or shifting one side vertically.
+                Chessboard(chessboardModel: chessboardModel)
+                    .onMove { move, isLegal, _, _, lan, _ in
+                        guard isLegal else { return }
+                        chessboardModel.game.make(move: move)
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            chessboardModel.setFen(
+                                FenSerialization.default.serialize(position: chessboardModel.game.position),
+                                lan: lan
+                            )
+                        }
+                        moveHistory.append(lan)
+                    }
+                    .frame(maxWidth: 520)
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+
+                playerRow("White", detail: "You", icon: "person.fill")
+
                 HStack(spacing: 8) {
-                    controlButton("New game", icon: "plus", primary: true) { selectedSquare = nil }
-                    controlButton("Undo", icon: "arrow.uturn.backward") { selectedSquare = nil }
+                    controlButton("New game", icon: "plus", primary: true) {
+                        chessboardModel.setFen(startingFEN)
+                        moveHistory.removeAll()
+                    }
+                    controlButton("Undo", icon: "arrow.uturn.backward") {
+                        // Undo is intentionally disabled until the game model's
+                        // history API is wired, rather than pretending to undo.
+                    }
+                    .disabled(true)
                     controlButton("Coach", icon: "sparkles") { showingCoach = true }
                 }
+
                 VStack(alignment: .leading, spacing: 8) {
                     Text("MOVE HISTORY")
                         .font(.system(size: 10, weight: .heavy)).tracking(1)
                         .foregroundStyle(ChessTheme.muted)
-                    Text("No moves yet")
-                        .font(.system(size: 13)).foregroundStyle(ChessTheme.muted)
+                    if moveHistory.isEmpty {
+                        Text("Make a move to begin.")
+                            .font(.system(size: 13)).foregroundStyle(ChessTheme.muted)
+                    } else {
+                        Text(moveHistory.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "   "))
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(.white)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 12))
-                Text("Early preview: the board is not yet connected to a legal chess rules engine or Stockfish.")
+                Text("Legal move validation and promotion are provided by ChessboardKit / ChessKit. ChatGPT opponent play is the next integration step.")
                     .font(.system(size: 11)).foregroundStyle(ChessTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -100,34 +131,7 @@ struct ContentView: View {
         }
     }
 
-    private var chessBoard: some View {
-        GeometryReader { proxy in
-            let side = proxy.size.width
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 8), spacing: 0) {
-                ForEach(0..<64, id: \.self) { index in
-                    let row = index / 8
-                    let col = index % 8
-                    let light = (row + col).isMultiple(of: 2)
-                    Button { selectedSquare = selectedSquare == index ? nil : index } label: {
-                        ZStack {
-                            Rectangle().fill(light ? ChessTheme.lightSquare : ChessTheme.darkSquare)
-                            if selectedSquare == index { Color.yellow.opacity(0.4) }
-                            Text(pieces[index])
-                                .font(.system(size: side / 10.5))
-                                .foregroundStyle(row < 2 ? Color.black : Color.white)
-                        }
-                        .aspectRatio(1, contentMode: .fit)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: 5))
-        }
-        .aspectRatio(1, contentMode: .fit)
-    }
-
-    private func playerRow(_ name: String, detail: String, time: String, icon: String) -> some View {
+    private func playerRow(_ name: String, detail: String, icon: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .frame(width: 36, height: 36)
@@ -137,7 +141,8 @@ struct ContentView: View {
                 Text(detail).font(.system(size: 10)).foregroundStyle(ChessTheme.muted)
             }
             Spacer()
-            Text(time).font(.system(size: 17, weight: .bold, design: .monospaced))
+            Text("—")
+                .font(.system(size: 17, weight: .bold, design: .monospaced))
                 .padding(8).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -188,8 +193,8 @@ struct ContentView: View {
             }
             Section("ABOUT") {
                 LabeledContent("App", value: "ChessGPT")
-                LabeledContent("Interface", value: "Dark chess-club")
-                LabeledContent("Status", value: "Early development")
+                LabeledContent("Chess rules", value: "ChessKit")
+                LabeledContent("Status", value: "Development")
             }
         }
         .scrollContentBackground(.hidden)
@@ -220,7 +225,7 @@ struct ContentView: View {
     private var coachSheet: some View {
         NavigationStack {
             VStack(spacing: 14) {
-                Text("Ask ChessGPT about the current position.")
+                Text("Ask ChessGPT about the live board position.")
                     .foregroundStyle(ChessTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
                 TextField("Your chess question", text: $question, axis: .vertical)
                     .padding(12).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 10))
@@ -260,7 +265,10 @@ struct ContentView: View {
         error = nil
         defer { loading = false }
         do {
-            answer = try await CoachClient(baseURL: coachServerURL).ask(fen: startingFEN, question: question)
+            answer = try await CoachClient(baseURL: coachServerURL).ask(
+                fen: chessboardModel.fen,
+                question: question
+            )
         } catch {
             self.error = error.localizedDescription
         }
