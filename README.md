@@ -1,63 +1,238 @@
 # ChessGPT
 
-**An iPhone chess app concept combining a native SwiftUI chess-club interface with Stockfish-powered analysis and OpenAI coaching.**
+**A native iPhone chess app that combines a real chess engine with an AI chess coach.**
 
-ChessGPT is being built as an iOS app with a dark, Chess.com-inspired visual style. The intended architecture separates chess computation from natural-language coaching:
+ChessGPT is planned as a complete chess-playing and learning experience for iPhone. It brings together the accuracy of **Stockfish** for chess calculations and the conversational explanations of **OpenAI** so players can both play chess and understand the ideas behind their positions.
 
-- **Stockfish** will provide legal chess analysis and engine evaluations.
-- **OpenAI** will explain positions, plans, and candidate moves in natural language.
-- **SwiftUI** provides the native iPhone interface.
-- **A small server** keeps the OpenAI API key out of the iOS app.
+The app is being designed around a dark, modern chess-club interface inspired by familiar online chess apps. The long-term goal is not just to display a chessboard or recommend a move: ChessGPT should let someone play a complete game, review what happened, ask questions about any position, and steadily improve their understanding of chess.
 
-## Current project status
+> **Development status:** ChessGPT is currently an early prototype. The SwiftUI interface and first coaching-server scaffold are in the repository, but the board is not yet a complete playable chess implementation. The features described below are the product vision and development plan, not claims that they are already finished.
 
-This repository currently contains an early app scaffold and coaching API prototype. The board UI is a visual preview, **not yet a complete playable chess game**. Full legal move handling, check/checkmate, castling, en passant, promotion, clocks, Stockfish integration, and position synchronization are still pending.
+---
 
-The GitHub Actions workflow builds the iOS app for the iOS Simulator. This is a build check, not a signed, installable iPhone IPA. Installing on a physical iPhone requires a valid Apple signing identity and provisioning profile.
+## What ChessGPT is intended to become
 
-## Repository layout
+### 1. A complete chess game on iPhone
 
-- `ChessGPT/` — SwiftUI iOS app source
-- `server/` — Express API that calls OpenAI from the server
-- `.github/workflows/ios-build.yml` — automated simulator build
-- `project.yml` — XcodeGen project definition
+The central part of ChessGPT will be a fully interactive chessboard. Players will be able to select pieces, make moves, see the board update, and finish complete games.
+
+The finished game system is intended to support the standard rules of chess, including:
+
+- Legal movement for every piece.
+- Turns and alternating sides.
+- Check, checkmate, and stalemate detection.
+- Castling on both sides when legal.
+- En passant captures.
+- Pawn promotion, including the choice of promoted piece.
+- Draw conditions and game-ending results.
+- Move history and notation.
+- Position setup and restoration from a FEN position.
+- Saving and reopening games.
+
+The app should prevent illegal moves rather than simply allowing pieces to be dragged anywhere. Game state will be handled by a chess rules implementation, not by the language model.
+
+### 2. Play against a chess engine
+
+ChessGPT is intended to include Stockfish as its chess engine. Stockfish will be responsible for calculating moves and evaluating positions.
+
+Planned engine features include:
+
+- Playing against a computer opponent.
+- Adjustable playing strength or difficulty.
+- Best-move suggestions.
+- Position evaluations.
+- Candidate move comparisons.
+- Analysis of mistakes and missed opportunities.
+- Review of a completed game.
+
+Stockfish and the chess rules layer will be the source of chess calculations. OpenAI will not be treated as a replacement for a legal move generator or a chess engine.
+
+### 3. An AI coach that explains chess
+
+The OpenAI-powered coach is intended to make chess analysis easier to understand. Instead of only showing a numerical evaluation or a suggested move, players will be able to ask questions in normal language.
+
+Examples of questions a player could ask:
+
+- "Why is this move better than the other one?"
+- "What is my opponent threatening?"
+- "How can I protect my king?"
+- "Explain this position like I'm a beginner."
+- "What should I focus on in this endgame?"
+- "Where did I make my biggest mistake?"
+- "Can you explain the tactical idea behind this combination?"
+
+The coach should receive the current board position and relevant game context. When available, it can use Stockfish's evaluation and candidate lines as evidence for its explanation. This separation is important: Stockfish calculates chess variations, while the AI coach explains the supplied analysis in a readable way.
+
+### 4. Learn and improve
+
+ChessGPT is also intended to provide learning tools, not only a place to play games.
+
+Potential learning features include:
+
+- Beginner-friendly lessons on opening principles, tactics, strategy, and endgames.
+- Explanations of forks, pins, skewers, discovered attacks, and other tactical patterns.
+- Position-based questions and answers.
+- Game reviews that identify important turning points.
+- Explanations of why a move was inaccurate or strong.
+- Training positions and practice challenges.
+- Personalized explanations based on the player's questions and selected difficulty.
+
+The learning experience should make engine analysis understandable instead of overwhelming a newer player with unexplained numbers and variations.
+
+### 5. A polished native iOS experience
+
+The app is being built with SwiftUI. The visual direction is a dark chess-club design with a clear board, readable move information, and simple navigation.
+
+The planned app areas are:
+
+- **Play:** the chessboard, player information, clocks, game controls, and move history.
+- **Learn:** lessons, tactics, and guided explanations.
+- **AI Coach:** a conversation interface for questions about a position or game.
+- **Settings:** coaching-server configuration and app preferences.
+
+The interface should work on iPhone first, with layouts that can also adapt to iPad where practical.
+
+---
+
+## How the AI architecture is intended to work
+
+ChessGPT uses two different kinds of intelligence for different jobs.
+
+| Component | Responsibility |
+|---|---|
+| Chess rules implementation | Legal moves, turns, board state, and game-ending rules |
+| Stockfish | Position evaluation, best moves, and chess variations |
+| OpenAI | Natural-language coaching and explanations |
+| SwiftUI app | Board display, controls, navigation, and player experience |
+| Coaching backend | Securely sends requests to the OpenAI API |
+
+A typical coaching request is intended to work like this:
+
+1. The player asks a question about the current game.
+2. The app sends the current position, and eventually relevant move history and engine analysis, to the coaching backend.
+3. The backend makes the OpenAI API request using a server-side API key.
+4. The coach returns an explanation to the app.
+5. The player sees the explanation alongside the chess experience.
+
+This design keeps the chess engine responsible for chess calculations and uses the AI for explanations. It also keeps the OpenAI API key out of the iOS application.
+
+---
+
+## Technology
+
+- **Swift and SwiftUI** — native iOS application and interface.
+- **Stockfish** — planned chess engine for analysis and computer play.
+- **OpenAI API** — conversational chess coaching.
+- **Node.js and Express** — current coaching backend prototype.
+- **GitHub Actions** — automated iOS Simulator build checks.
+- **XcodeGen** — generates the Xcode project from project.yml.
+
+---
+
+## Current implementation
+
+The repository currently includes:
+
+- A SwiftUI app entry point.
+- A dark chess-club visual theme.
+- An early chessboard and navigation interface.
+- Play, Learn, and Settings screens.
+- An AI Coach sheet and an HTTP client.
+- An Express backend with a health endpoint and an OpenAI coaching endpoint.
+- An XcodeGen project configuration.
+- A GitHub Actions workflow intended to build the iOS Simulator app.
+
+The current board is a **UI preview**. It does not yet enforce chess rules, execute legal moves, run a game clock, or connect to Stockfish. The coaching request currently uses a starting-position FEN rather than a live game position. These are known implementation gaps that the next development stages need to address.
+
+---
+
+## Development roadmap
+
+The project will be developed in stages so that each major feature can be tested.
+
+### Stage 1 — App foundation
+- Maintain the native SwiftUI structure and dark interface.
+- Keep the app building through GitHub Actions.
+- Improve navigation, layout, and reusable UI components.
+
+### Stage 2 — Real chess gameplay
+- Integrate a reliable chess rules implementation.
+- Make piece selection and legal moves work.
+- Implement check, checkmate, castling, en passant, promotion, and draw rules.
+- Add move history and game-state persistence.
+- Add clocks and game controls.
+
+### Stage 3 — Stockfish integration
+- Integrate Stockfish into the app architecture.
+- Add computer-opponent play.
+- Add position evaluation and best-move analysis.
+- Make engine strength configurable.
+- Test engine results against known positions.
+
+### Stage 4 — Context-aware AI coach
+- Send the actual current FEN and move history to the backend.
+- Provide Stockfish analysis to the coach when available.
+- Add position explanations, move comparisons, and game-review responses.
+- Handle network errors and unavailable services clearly.
+
+### Stage 5 — Learning and polish
+- Add lessons, tactical exercises, and game review.
+- Improve accessibility and iPhone/iPad layouts.
+- Add preferences and saved games.
+- Test complete games and edge cases.
+
+### Stage 6 — Device distribution
+- Set up an appropriate Apple signing and provisioning configuration.
+- Build and validate a signed iOS app for physical devices.
+- Produce an installable IPA when signing requirements are met.
+
+---
 
 ## Build the iOS app
 
-The workflow runs automatically when changes are pushed to `main`. It uses macOS, Xcode, and XcodeGen to generate the Xcode project and compile the iOS Simulator target.
+The GitHub Actions workflow is configured to run on pushes and pull requests targeting main, and can also be started manually from the Actions tab.
+
+It uses a macOS runner, Xcode, and XcodeGen to generate the Xcode project and build the iOS Simulator target.
 
 To build locally on a Mac:
 
 1. Install Xcode and XcodeGen.
-2. Run `xcodegen generate` in the repository root.
-3. Open `ChessGPT.xcodeproj` in Xcode and build the `ChessGPT` scheme.
+2. Clone this repository.
+3. Run xcodegen generate in the repository root.
+4. Open ChessGPT.xcodeproj in Xcode and build the ChessGPT scheme.
+
+**A successful Simulator build is not the same as an installable iPhone IPA.** Physical-device installation requires appropriate Apple code signing and provisioning. The workflow currently builds for the Simulator and does not create a signed iPhone release.
+
+---
 
 ## Run the coaching server
 
 Requirements: Node.js 20 or newer.
 
-```bash
-cd server
-npm install
-OPENAI_API_KEY=your_key_here npm start
-```
+    cd server
+    npm install
+    OPENAI_API_KEY=your_key_here npm start
 
-Optional setting: `OPENAI_MODEL` (defaults to `gpt-4.1-mini`). The server listens on port 3000 by default and exposes:
+Optional setting: OPENAI_MODEL (defaults to gpt-4.1-mini). The server listens on port 3000 by default and exposes:
 
-- `GET /health`
-- `POST /api/coach` with JSON body `{ "fen": "...", "question": "..." }`
+- GET /health
+- POST /api/coach with JSON body containing a FEN position and a question.
 
-**Keep `OPENAI_API_KEY` on the server. Never add it to the app, repository, or a committed configuration file.** For deployment, configure it as a secret in the hosting provider.
+**Keep OPENAI_API_KEY on the server. Never put it in the iOS app, commit it to this repository, or share it publicly.** For deployment, configure it as a secret in the hosting provider.
 
-In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server. The app will call `/api/coach`.
+In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server. The app will call /api/coach.
 
-## Planned milestones
+---
 
-1. Add a real chess rules library and complete legal move handling.
-2. Connect Stockfish for deterministic analysis and best-move suggestions.
-3. Send the live board FEN and move history to the coaching API.
-4. Add game review, difficulty settings, and persistent games.
-5. Configure Apple signing for physical-device IPA builds.
+## Project goals
+
+ChessGPT aims to combine three things in one iPhone app:
+
+1. **Play:** a real chess game with legal moves and a capable computer opponent.
+2. **Understand:** accurate engine analysis explained in clear, conversational language.
+3. **Improve:** lessons, tactics, and game reviews that help players learn from each position.
+
+The goal is to make powerful chess analysis approachable without sacrificing the accuracy and rules of real chess.
 
 ## Repository description
 
