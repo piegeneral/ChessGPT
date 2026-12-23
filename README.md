@@ -6,7 +6,7 @@ ChessGPT is planned as a complete chess-playing and learning experience for iPho
 
 The app is being designed around a dark, modern chess-club interface inspired by familiar online chess apps. The long-term goal is not just to display a chessboard or recommend a move: ChessGPT should let someone play a complete game, review what happened, ask questions about any position, and steadily improve their understanding of chess.
 
-> **Development status:** ChessGPT is currently an early prototype. The SwiftUI interface and first coaching-server scaffold are in the repository, but the board is not yet a complete playable chess implementation. The features described below are the product vision and development plan, not claims that they are already finished.
+> **Development status:** ChessGPT now includes an interactive SwiftUI chessboard powered by ChessboardKit and ChessKit, with legal-move validation and live FEN updates. The OpenAI coaching backend is connected to the current board position. The ChatGPT-powered move-playing opponent and Stockfish opponent are still under development.
 
 ---
 
@@ -133,16 +133,18 @@ This design keeps the chess engine responsible for chess calculations and uses t
 
 The repository currently includes:
 
-- A SwiftUI app entry point.
-- A dark chess-club visual theme.
-- An early chessboard and navigation interface.
+- A SwiftUI app entry point and dark chess-club theme.
+- An interactive chessboard supplied by ChessboardKit, using ChessKit for chess rules and position state.
+- Legal move validation, piece interaction, and the package's promotion support.
+- A square-constrained board layout designed to keep the board aligned between the player rows.
 - Play, Learn, and Settings screens.
-- An AI Coach sheet and an HTTP client.
+- A move list that records the moves made on the board.
+- An AI Coach sheet and HTTP client.
 - An Express backend with a health endpoint and an OpenAI coaching endpoint.
-- An XcodeGen project configuration.
-- A GitHub Actions workflow intended to build the iOS Simulator app.
+- A coaching request that now sends the board's current FEN instead of always sending the starting position.
+- An XcodeGen project configuration and a GitHub Actions iOS Simulator build workflow.
 
-The current board is a **UI preview**. It does not yet enforce chess rules, execute legal moves, run a game clock, or connect to Stockfish. The coaching request currently uses a starting-position FEN rather than a live game position. These are known implementation gaps that the next development stages need to address.
+The app is not yet a complete online or AI-opponent chess experience. ChatGPT does not yet choose and execute its own moves, Stockfish is not integrated, clocks and saved games are not implemented, and undo is not enabled. The current player-vs-player board is the foundation for those next steps.
 
 ---
 
@@ -156,9 +158,8 @@ The project will be developed in stages so that each major feature can be tested
 - Improve navigation, layout, and reusable UI components.
 
 ### Stage 2 — Real chess gameplay
-- Integrate a reliable chess rules implementation.
-- Make piece selection and legal moves work.
-- Implement check, checkmate, castling, en passant, promotion, and draw rules.
+- Integrate and validate ChessboardKit / ChessKit as the chess rules implementation.
+- Complete end-to-end game-state handling and test check, checkmate, castling, en passant, promotion, and draw rules.
 - Add move history and game-state persistence.
 - Add clocks and game controls.
 
@@ -170,6 +171,7 @@ The project will be developed in stages so that each major feature can be tested
 - Test engine results against known positions.
 
 ### Stage 4 — Context-aware AI coach
+- Add a ChatGPT opponent endpoint that chooses from legal moves and returns a validated move format.
 - Send the actual current FEN and move history to the backend.
 - Provide Stockfish analysis to the coach when available.
 - Add position explanations, move comparisons, and game-review responses.
