@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var chessboardModel = ChessboardModel(
         fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         perspective: .white,
+        colorScheme: ChessGPTBoardColorScheme(),
         allowOpponentMove: false
     )
 
@@ -106,7 +107,7 @@ struct ContentView: View {
                     .frame(maxWidth: 520)
                     .aspectRatio(1, contentMode: .fit)
                     .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(Rectangle())
 
                 playerRow("White", detail: "You", icon: "person.fill")
 
@@ -398,4 +399,15 @@ struct ContentView: View {
             self.error = error.localizedDescription
         }
     }
+}
+
+
+/// Exact green-and-ivory palette from the requested ChessGPT board reference.
+private struct ChessGPTBoardColorScheme: ChessboardColorScheme {
+    let light = Color(red: 238 / 255, green: 238 / 255, blue: 210 / 255)
+    let dark = Color(red: 118 / 255, green: 150 / 255, blue: 86 / 255)
+    let label = Color(red: 118 / 255, green: 150 / 255, blue: 86 / 255)
+    let selected = Color(red: 0.96, green: 0.91, blue: 0.28)
+    let hinted = Color(red: 0.90, green: 0.62, blue: 0.20)
+    let legalMove = Color(red: 0.10, green: 0.20, blue: 0.10, opacity: 0.42)
 }
