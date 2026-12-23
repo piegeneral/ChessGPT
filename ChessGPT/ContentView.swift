@@ -1,0 +1,268 @@
+import SwiftUI
+
+struct ContentView: View {
+    @AppStorage("coachServerURL") private var coachServerURL = ""
+    @State private var tab = 0
+    @State private var selectedSquare: Int?
+    @State private var showingCoach = false
+    @State private var question = "Explain the current position."
+    @State private var answer = ""
+    @State private var loading = false
+    @State private var error: String?
+
+    private let pieces = [
+        "♜","♞","♝","♛","♚","♝","♞","♜",
+        "♟","♟","♟","♟","♟","♟","♟","♟",
+        "","","","","","","","",
+        "","","","","","","","",
+        "","","","","","","","",
+        "","","","","","","","",
+        "♙","♙","♙","♙","♙","♙","♙","♙",
+        "♖","♘","♗","♕","♔","♗","♘","♖"
+    ]
+
+    private let startingFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+    var body: some View {
+        ZStack {
+            ChessTheme.background.ignoresSafeArea()
+            VStack(spacing: 0) {
+                header
+                Group {
+                    if tab == 0 { playView }
+                    else if tab == 1 { learnView }
+                    else { settingsView }
+                }
+                bottomBar
+            }
+        }
+        .sheet(isPresented: $showingCoach) { coachSheet }
+        .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "crown.fill")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(ChessTheme.green, in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("ChessGPT").font(.system(size: 19, weight: .heavy, design: .rounded))
+                Text("PLAY • LEARN • IMPROVE")
+                    .font(.system(size: 8, weight: .bold)).tracking(1.2)
+                    .foregroundStyle(ChessTheme.muted)
+            }
+            Spacer()
+            Button { showingCoach = true } label: {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(ChessTheme.raised, in: RoundedRectangle(cornerRadius: 11))
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private var playView: some View {
+        ScrollView {
+            VStack(spacing: 13) {
+                HStack {
+                    Text("Play").font(.system(size: 22, weight: .bold))
+                    Spacer()
+                    Text("RAPID 10 | 5")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(ChessTheme.muted)
+                        .padding(9).background(ChessTheme.panel, in: Capsule())
+                }
+                playerRow("ChessGPT", detail: "AI opponent", time: "10:00", icon: "cpu")
+                chessBoard
+                playerRow("You", detail: "White", time: "10:00", icon: "person.fill")
+                HStack(spacing: 8) {
+                    controlButton("New game", icon: "plus", primary: true) { selectedSquare = nil }
+                    controlButton("Undo", icon: "arrow.uturn.backward") { selectedSquare = nil }
+                    controlButton("Coach", icon: "sparkles") { showingCoach = true }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("MOVE HISTORY")
+                        .font(.system(size: 10, weight: .heavy)).tracking(1)
+                        .foregroundStyle(ChessTheme.muted)
+                    Text("No moves yet")
+                        .font(.system(size: 13)).foregroundStyle(ChessTheme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+                Text("Early preview: the board is not yet connected to a legal chess rules engine or Stockfish.")
+                    .font(.system(size: 11)).foregroundStyle(ChessTheme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(14)
+        }
+    }
+
+    private var chessBoard: some View {
+        GeometryReader { proxy in
+            let side = proxy.size.width
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 8), spacing: 0) {
+                ForEach(0..<64, id: \.self) { index in
+                    let row = index / 8
+                    let col = index % 8
+                    let light = (row + col).isMultiple(of: 2)
+                    Button { selectedSquare = selectedSquare == index ? nil : index } label: {
+                        ZStack {
+                            Rectangle().fill(light ? ChessTheme.lightSquare : ChessTheme.darkSquare)
+                            if selectedSquare == index { Color.yellow.opacity(0.4) }
+                            Text(pieces[index])
+                                .font(.system(size: side / 10.5))
+                                .foregroundStyle(row < 2 ? Color.black : Color.white)
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func playerRow(_ name: String, detail: String, time: String, icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .frame(width: 36, height: 36)
+                .background(ChessTheme.raised, in: RoundedRectangle(cornerRadius: 9))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(size: 13, weight: .bold))
+                Text(detail).font(.system(size: 10)).foregroundStyle(ChessTheme.muted)
+            }
+            Spacer()
+            Text(time).font(.system(size: 17, weight: .bold, design: .monospaced))
+                .padding(8).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private func controlButton(_ title: String, icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 11, weight: .bold))
+                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                .foregroundStyle(.white)
+                .background(primary ? ChessTheme.green : ChessTheme.raised, in: RoundedRectangle(cornerRadius: 9))
+        }
+    }
+
+    private var learnView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Learn chess").font(.system(size: 25, weight: .heavy))
+                Text("Build your game with lessons and position explanations.")
+                    .foregroundStyle(ChessTheme.muted)
+                lesson("Opening principles", "Control the center and develop your pieces.", "book.closed.fill")
+                lesson("Tactics", "Explore forks, pins, skewers, and discovered attacks.", "target")
+                lesson("Game review", "Ask the AI coach to explain a position.", "sparkles")
+                controlButton("Ask the AI coach", icon: "sparkles", primary: true) { showingCoach = true }
+            }.padding(16)
+        }
+    }
+
+    private func lesson(_ title: String, _ detail: String, _ icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(ChessTheme.green)
+                .frame(width: 42, height: 42).background(ChessTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.bold)
+                Text(detail).font(.system(size: 12)).foregroundStyle(ChessTheme.muted)
+            }
+            Spacer()
+        }.padding(12).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 11))
+    }
+
+    private var settingsView: some View {
+        Form {
+            Section("AI COACH SERVER") {
+                TextField("https://your-server.example", text: $coachServerURL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                Text("The OpenAI API key stays on your server, never inside the iPhone app.")
+                    .font(.footnote).foregroundStyle(ChessTheme.muted)
+            }
+            Section("ABOUT") {
+                LabeledContent("App", value: "ChessGPT")
+                LabeledContent("Interface", value: "Dark chess-club")
+                LabeledContent("Status", value: "Early development")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(ChessTheme.background)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            tabButton("Play", icon: "gamecontroller.fill", index: 0)
+            tabButton("Learn", icon: "graduationcap.fill", index: 1)
+            tabButton("Settings", icon: "gearshape.fill", index: 2)
+        }
+        .padding(.top, 9).padding(.bottom, 5)
+        .background(ChessTheme.panel)
+    }
+
+    private func tabButton(_ title: String, icon: String, index: Int) -> some View {
+        Button { tab = index } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.system(size: 10, weight: .bold))
+            }
+            .foregroundStyle(tab == index ? ChessTheme.green : ChessTheme.muted)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var coachSheet: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Text("Ask ChessGPT about the current position.")
+                    .foregroundStyle(ChessTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
+                TextField("Your chess question", text: $question, axis: .vertical)
+                    .padding(12).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 10))
+                Button {
+                    Task { await askCoach() }
+                } label: {
+                    HStack {
+                        if loading { ProgressView().tint(.white) }
+                        Text(loading ? "Thinking…" : "Ask coach")
+                    }
+                    .fontWeight(.bold).frame(maxWidth: .infinity).padding(13)
+                    .background(ChessTheme.green, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(.white)
+                }
+                .disabled(loading || coachServerURL.isEmpty)
+                if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+                if !answer.isEmpty {
+                    ScrollView {
+                        Text(answer).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(12).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 10))
+                }
+                Spacer()
+            }
+            .padding(16)
+            .background(ChessTheme.background)
+            .navigationTitle("AI Coach")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { showingCoach = false } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @MainActor
+    private func askCoach() async {
+        loading = true
+        error = nil
+        defer { loading = false }
+        do {
+            answer = try await CoachClient(baseURL: coachServerURL).ask(fen: startingFEN, question: question)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
