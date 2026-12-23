@@ -23,5 +23,7 @@ targets:
       - package: ChessboardKit
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.piegeneral.ChessGPT
+        INFOPLIST_KEY_CFBundleDisplayName: ChessGPT
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
