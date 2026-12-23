@@ -9,12 +9,18 @@ settings:
     PRODUCT_BUNDLE_IDENTIFIER: com.piegeneral.ChessGPT
     INFOPLIST_KEY_CFBundleDisplayName: ChessGPT
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  ChessboardKit:
+    url: https://github.com/rohanrhu/ChessboardKit.git
+    from: 1.0.0
 targets:
   ChessGPT:
     type: application
     platform: iOS
     sources:
       - path: ChessGPT
+    dependencies:
+      - package: ChessboardKit
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
