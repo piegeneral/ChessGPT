@@ -4,6 +4,8 @@ struct ChessGPTServerStatus: Decodable {
     let ok: Bool
     let service: String?
     let openAIConfigured: Bool
+    let openAIReachable: Bool?
+    let connectionError: String?
     let model: String?
 }
 
@@ -20,7 +22,7 @@ struct ChatGPTConnectionClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.timeoutInterval = 15
+        request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await URLSession.shared.data(for: request)
