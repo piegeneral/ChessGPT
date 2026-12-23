@@ -16,7 +16,7 @@ struct ChatGPTConnectionClient {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let base = URL(string: trimmed),
               base.scheme?.lowercased() == "https",
-              let url = URL(string: "/health", relativeTo: base) else {
+              let url = URL(string: "/api/test", relativeTo: base) else {
             throw ChatGPTPlayError.invalidURL
         }
 
