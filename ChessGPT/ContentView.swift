@@ -336,8 +336,12 @@ struct ContentView: View {
                 connectionMessage = "Server reached, but OPENAI_API_KEY is missing on the server. Add it in your hosting provider's environment secrets."
                 return
             }
+            guard status.openAIReachable == true else {
+                connectionMessage = status.connectionError ?? "The server has a key configured, but OpenAI did not accept the connection. Check the server key and project permissions."
+                return
+            }
             connectionIsReady = true
-            connectionMessage = "Connected. ChatGPT API is configured and the server is ready."
+            connectionMessage = "Connected to OpenAI. The server authenticated successfully using " + (status.model ?? "the configured model") + "."
         } catch {
             connectionMessage = error.localizedDescription
         }
@@ -406,7 +410,7 @@ struct ContentView: View {
 private struct ChessGPTBoardColorScheme: ChessboardColorScheme {
     let light = Color(red: 238.0 / 255.0, green: 238.0 / 255.0, blue: 210.0 / 255.0)
     let dark = Color(red: 118.0 / 255.0, green: 150.0 / 255.0, blue: 86.0 / 255.0)
-    let label = Color(red: 118 / 255, green: 150 / 255, blue: 86 / 255)
+    let label = Color(red: 118.0 / 255.0, green: 150.0 / 255.0, blue: 86.0 / 255.0)
     let selected = Color(red: 0.96, green: 0.91, blue: 0.28)
     let hinted = Color(red: 0.90, green: 0.62, blue: 0.20)
     let legalMove = Color(red: 0.10, green: 0.20, blue: 0.10, opacity: 0.42)
