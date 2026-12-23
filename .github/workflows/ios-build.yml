@@ -23,20 +23,19 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
-        run: |
-          xcodebuild \
-            -project ChessGPT.xcodeproj \
-            -scheme ChessGPT \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+      - name: Archive for physical iOS devices (unsigned)
+        run: xcodebuild -project ChessGPT.xcodeproj -scheme ChessGPT -sdk iphoneos -configuration Release -archivePath build/ChessGPT.xcarchive CODE_SIGNING_ALLOWED=NO archive
 
-      - name: Upload simulator app
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ChessGPT.xcarchive/Products/Applications/ChessGPT.app build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry ChessGPT-unsigned.ipa Payload
+
+      - name: Upload unsigned iPhone IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ChessGPT-iOS-Simulator
-          path: build/DerivedData/Build/Products/Debug-iphonesimulator/ChessGPT.app
+          name: ChessGPT-Unsigned-iOS-IPA
+          path: build/ipa/ChessGPT-unsigned.ipa
           if-no-files-found: error
