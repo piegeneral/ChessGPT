@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { registerChatGPTPlayRoute } from "../ChatGPTPlay/server/chatgptPlayRoute.js";
 
 const app = express();
 app.use(cors());
@@ -9,7 +10,7 @@ const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "ChessGPT coach" });
+  res.json({ ok: true, service: "ChessGPT coach and play server" });
 });
 
 app.post("/api/coach", async (req, res) => {
@@ -52,6 +53,8 @@ app.post("/api/coach", async (req, res) => {
   }
 });
 
+registerChatGPTPlayRoute(app);
+
 app.listen(PORT, () => {
-  console.log(`ChessGPT coach server listening on port ${PORT}`);
+  console.log(`ChessGPT server listening on port ${PORT}`);
 });

@@ -19,6 +19,7 @@ targets:
     platform: iOS
     sources:
       - path: ChessGPT
+      - path: ChatGPTPlay/ios
     dependencies:
       - package: ChessboardKit
     settings:
