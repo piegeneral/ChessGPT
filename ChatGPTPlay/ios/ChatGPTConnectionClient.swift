@@ -22,18 +22,21 @@ struct ChatGPTConnectionClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.timeoutInterval = 20
+        request.timeoutInterval = 30
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw ChatGPTPlayError.badResponse
         }
-        guard (200..<300).contains(http.statusCode) else {
-            throw ChatGPTPlayError.server("Connection test failed (HTTP " + String(http.statusCode) + ").")
-        }
         do {
-            return try JSONDecoder().decode(ChessGPTServerStatus.self, from: data)
+            let status = try JSONDecoder().decode(ChessGPTServerStatus.self, from: data)
+            if !(200..<300).contains(http.statusCode), status.connectionError == nil {
+                throw ChatGPTPlayError.server("Connection test failed (HTTP " + String(http.statusCode) + ").")
+            }
+            return status
+        } catch let error as ChatGPTPlayError {
+            throw error
         } catch {
             throw ChatGPTPlayError.server("The URL responded, but it is not a ChessGPT server with the expected health endpoint.")
         }
