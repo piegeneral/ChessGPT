@@ -142,6 +142,7 @@ The repository currently includes:
 - An AI Coach sheet that sends the live FEN, move history, and the player's question.
 - A ChatGPT opponent that requests a move after each human move, validates it against ChessKit legal moves, and applies it to the board.
 - An Express backend with health, coaching, and legal-move-constrained opponent endpoints.
+- A Settings connection flow that tests the backend URL and checks whether the server-side OpenAI API key is configured.
 - An XcodeGen project configuration and a GitHub Actions iOS Simulator build workflow.
 
 The app is not yet a complete online or AI-opponent chess experience. ChatGPT does not yet choose and execute its own moves, Stockfish is not integrated, clocks and saved games are not implemented, and undo is not enabled. The current player-vs-player board is the foundation for those next steps.
@@ -223,7 +224,7 @@ Optional setting: OPENAI_MODEL (defaults to gpt-4.1-mini). The server listens on
 
 **Keep OPENAI_API_KEY on the server. Never put it in the iOS app, commit it to this repository, or share it publicly.** For deployment, configure it as a secret in the hosting provider.
 
-In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server. The app will call /api/coach and /api/play.
+In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server and tap **Connect / Test API**. The app checks GET /health and verifies that the server reports OPENAI_API_KEY as configured before marking the connection ready. The app will then call /api/coach and /api/play.
 
 ---
 

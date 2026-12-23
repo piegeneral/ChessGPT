@@ -10,10 +10,13 @@ app.use(express.json({ limit: "32kb" }));
 const PORT = Number(process.env.PORT || 3000);
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "ChessGPT coach and play server" });
+  res.json({
+    ok: true,
+    service: "ChessGPT coach and play server",
+    openAIConfigured: Boolean(process.env.OPENAI_API_KEY),
+    model: process.env.OPENAI_MODEL || "gpt-4.1-mini"
+  });
 });
-
-
 
 registerChatGPTPlayRoute(app);
 registerChatGPTCoachRoute(app);

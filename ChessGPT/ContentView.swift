@@ -14,6 +14,9 @@ struct ContentView: View {
     @State private var aiThinking = false
     @State private var aiExplanation = ""
     @State private var aiError: String?
+    @State private var connectionTesting = false
+    @State private var connectionMessage: String?
+    @State private var connectionIsReady = false
     @State private var chessboardModel = ChessboardModel(
         fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         perspective: .white,
@@ -215,16 +218,42 @@ struct ContentView: View {
 
     private var settingsView: some View {
         Form {
-            Section("AI COACH SERVER") {
+            Section("CHATGPT API CONNECTION") {
                 TextField("https://your-server.example", text: $coachServerURL)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                Text("The OpenAI API key stays on your server, never inside the iPhone app.")
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .accessibilityLabel("ChessGPT server URL")
+
+                Button {
+                    Task { await testConnection() }
+                } label: {
+                    HStack {
+                        if connectionTesting { ProgressView().tint(.white) }
+                        Label(connectionTesting ? "Testing connection…" : "Connect / Test API", systemImage: "network")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(connectionTesting || coachServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                if let connectionMessage {
+                    Label(connectionMessage, systemImage: connectionIsReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(connectionIsReady ? ChessTheme.green : .orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Enter the HTTPS URL of your deployed ChessGPT backend, then tap Connect / Test API.")
+                        .font(.footnote).foregroundStyle(ChessTheme.muted)
+                }
+
+                Text("Your OpenAI API key is stored as a secret on the backend. Do not paste it into this app or commit it to GitHub.")
                     .font(.footnote).foregroundStyle(ChessTheme.muted)
             }
             Section("ABOUT") {
                 LabeledContent("App", value: "ChessGPT")
                 LabeledContent("Chess rules", value: "ChessKit")
-                LabeledContent("Status", value: "Development")
+                LabeledContent("AI", value: connectionIsReady ? "Connected" : "Not connected")
             }
         }
         .scrollContentBackground(.hidden)
@@ -287,6 +316,30 @@ struct ContentView: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { showingCoach = false } } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    @MainActor
+    private func testConnection() async {
+        connectionTesting = true
+        connectionMessage = nil
+        connectionIsReady = false
+        defer { connectionTesting = false }
+
+        do {
+            let status = try await ChatGPTConnectionClient(baseURL: coachServerURL).check()
+            guard status.ok else {
+                connectionMessage = "The server responded, but it did not report a healthy status."
+                return
+            }
+            guard status.openAIConfigured else {
+                connectionMessage = "Server reached, but OPENAI_API_KEY is missing on the server. Add it in your hosting provider's environment secrets."
+                return
+            }
+            connectionIsReady = true
+            connectionMessage = "Connected. ChatGPT API is configured and the server is ready."
+        } catch {
+            connectionMessage = error.localizedDescription
+        }
     }
 
     @MainActor
