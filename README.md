@@ -6,7 +6,7 @@ ChessGPT is planned as a complete chess-playing and learning experience for iPho
 
 The app is being designed around a dark, modern chess-club interface inspired by familiar online chess apps. The long-term goal is not just to display a chessboard or recommend a move: ChessGPT should let someone play a complete game, review what happened, ask questions about any position, and steadily improve their understanding of chess.
 
-> **Development status:** ChessGPT now includes an interactive SwiftUI chessboard powered by ChessboardKit and ChessKit, with legal-move validation and live FEN updates. The OpenAI coaching backend is connected to the current board position. The ChatGPT-powered move-playing opponent and Stockfish opponent are still under development.
+> **Development status:** ChessGPT now includes an interactive SwiftUI chessboard powered by ChessboardKit and ChessKit, with legal-move validation and live FEN updates. The OpenAI backend includes a contextual ChatGPT Coach and a ChatGPT-powered Black opponent. The app sends the live FEN and move history; ChatGPT's move is checked against ChessKit's legal-move list before it is applied. Stockfish integration is still under development.
 
 ---
 
@@ -139,9 +139,9 @@ The repository currently includes:
 - A square-constrained board layout designed to keep the board aligned between the player rows.
 - Play, Learn, and Settings screens.
 - A move list that records the moves made on the board.
-- An AI Coach sheet and HTTP client.
-- An Express backend with a health endpoint and an OpenAI coaching endpoint.
-- A coaching request that now sends the board's current FEN instead of always sending the starting position.
+- An AI Coach sheet that sends the live FEN, move history, and the player's question.
+- A ChatGPT opponent that requests a move after each human move, validates it against ChessKit legal moves, and applies it to the board.
+- An Express backend with health, coaching, and legal-move-constrained opponent endpoints.
 - An XcodeGen project configuration and a GitHub Actions iOS Simulator build workflow.
 
 The app is not yet a complete online or AI-opponent chess experience. ChatGPT does not yet choose and execute its own moves, Stockfish is not integrated, clocks and saved games are not implemented, and undo is not enabled. The current player-vs-player board is the foundation for those next steps.
@@ -218,11 +218,12 @@ Requirements: Node.js 20 or newer.
 Optional setting: OPENAI_MODEL (defaults to gpt-4.1-mini). The server listens on port 3000 by default and exposes:
 
 - GET /health
-- POST /api/coach with JSON body containing a FEN position and a question.
+- POST /api/coach with JSON body containing FEN, moveHistory, and question.
+- POST /api/play with JSON body containing FEN, moveHistory, and ChessKit-generated legalMoves.
 
 **Keep OPENAI_API_KEY on the server. Never put it in the iOS app, commit it to this repository, or share it publicly.** For deployment, configure it as a secret in the hosting provider.
 
-In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server. The app will call /api/coach.
+In the app's Settings screen, enter the HTTPS base URL of the deployed coaching server. The app will call /api/coach and /api/play.
 
 ---
 

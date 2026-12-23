@@ -6,15 +6,18 @@ struct ContentView: View {
     @AppStorage("coachServerURL") private var coachServerURL = ""
     @State private var tab = 0
     @State private var showingCoach = false
-    @State private var question = "Explain the current position."
+    @State private var question = "Review my game so far. Tell me what I did well and what I should improve, especially my last move."
     @State private var answer = ""
     @State private var loading = false
     @State private var error: String?
     @State private var moveHistory: [String] = []
+    @State private var aiThinking = false
+    @State private var aiExplanation = ""
+    @State private var aiError: String?
     @State private var chessboardModel = ChessboardModel(
         fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         perspective: .white,
-        allowOpponentMove: true
+        allowOpponentMove: false
     )
 
     private let startingFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -72,13 +75,13 @@ struct ContentView: View {
                         .padding(9).background(ChessTheme.panel, in: Capsule())
                 }
 
-                playerRow("Black", detail: "Opponent", icon: "cpu")
+                playerRow("Black", detail: aiThinking ? "ChatGPT is thinking…" : "ChatGPT", icon: "cpu")
 
                 // A square, width-constrained board prevents independent row sizing
                 // from stretching the grid or shifting one side vertically.
                 Chessboard(chessboardModel: chessboardModel)
                     .onMove { move, isLegal, _, _, lan, _ in
-                        guard isLegal else { return }
+                        guard isLegal, !aiThinking else { return }
                         chessboardModel.game.make(move: move)
                         withAnimation(.easeInOut(duration: 0.18)) {
                             chessboardModel.setFen(
@@ -86,7 +89,16 @@ struct ContentView: View {
                                 lan: lan
                             )
                         }
-                        moveHistory.append(lan)
+                        moveHistory.append(move.description)
+                        aiError = nil
+                        aiExplanation = ""
+                        if chessboardModel.game.position.state.turn == .black &&
+                            !chessboardModel.game.isMate &&
+                            !chessboardModel.game.legalMoves.isEmpty {
+                            aiThinking = true
+                            chessboardModel.beginWaiting()
+                            Task { await requestChatGPTMove() }
+                        }
                     }
                     .frame(maxWidth: 520)
                     .aspectRatio(1, contentMode: .fit)
@@ -99,6 +111,10 @@ struct ContentView: View {
                     controlButton("New game", icon: "plus", primary: true) {
                         chessboardModel.setFen(startingFEN)
                         moveHistory.removeAll()
+                        aiThinking = false
+                        aiExplanation = ""
+                        aiError = nil
+                        chessboardModel.endWaiting()
                     }
                     controlButton("Undo", icon: "arrow.uturn.backward") {
                         // Undo is intentionally disabled until the game model's
@@ -123,7 +139,21 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 12))
-                Text("Legal move validation and promotion are provided by ChessboardKit / ChessKit. ChatGPT opponent play is the next integration step.")
+                if !aiExplanation.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("CHATGPT'S LAST MOVE").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundStyle(ChessTheme.muted)
+                        Text(aiExplanation).font(.system(size: 12)).foregroundStyle(.white)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12).background(ChessTheme.panel, in: RoundedRectangle(cornerRadius: 10))
+                }
+                if let aiError {
+                    Text(aiError).font(.system(size: 12)).foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Text("ChatGPT plays Black using the current FEN and ChessKit's legal moves. ChessKit remains responsible for move validation and game rules.")
+                    .font(.system(size: 11)).foregroundStyle(ChessTheme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .font(.system(size: 11)).foregroundStyle(ChessTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -240,7 +270,7 @@ struct ContentView: View {
                     .background(ChessTheme.green, in: RoundedRectangle(cornerRadius: 10))
                     .foregroundStyle(.white)
                 }
-                .disabled(loading || coachServerURL.isEmpty)
+                .disabled(loading)
                 if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                 if !answer.isEmpty {
                     ScrollView {
@@ -260,13 +290,55 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func requestChatGPTMove() async {
+        defer {
+            aiThinking = false
+            chessboardModel.endWaiting()
+        }
+        guard !coachServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            aiError = "Add your HTTPS ChessGPT server URL in Settings to enable ChatGPT Play."
+            return
+        }
+        do {
+            let legalMoves = chessboardModel.game.legalMoves.map { $0.description }
+            guard !legalMoves.isEmpty else { return }
+            let response = try await ChatGPTPlayClient(baseURL: coachServerURL).chooseMove(
+                fen: chessboardModel.fen,
+                moveHistory: moveHistory,
+                legalMoves: legalMoves
+            )
+            let move = Move(string: response.move)
+            guard chessboardModel.game.legalMoves.contains(move) else {
+                throw ChatGPTPlayError.server("ChatGPT returned a move that is no longer legal.")
+            }
+            chessboardModel.game.make(move: move)
+            withAnimation(.easeInOut(duration: 0.18)) {
+                chessboardModel.setFen(
+                    FenSerialization.default.serialize(position: chessboardModel.game.position),
+                    lan: response.move
+                )
+            }
+            moveHistory.append(move.description)
+            aiExplanation = response.explanation
+            aiError = nil
+        } catch {
+            aiError = error.localizedDescription
+        }
+    }
+
+    @MainActor
     private func askCoach() async {
         loading = true
         error = nil
         defer { loading = false }
+        guard !coachServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            error = "Add your HTTPS ChessGPT server URL in Settings first."
+            return
+        }
         do {
-            answer = try await CoachClient(baseURL: coachServerURL).ask(
+            answer = try await ChatGPTCoachClient(baseURL: coachServerURL).ask(
                 fen: chessboardModel.fen,
+                moveHistory: moveHistory,
                 question: question
             )
         } catch {
