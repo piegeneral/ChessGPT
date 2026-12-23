@@ -51,7 +51,22 @@ export function registerChatGPTPlayRoute(app) {
             "Return only a JSON object with keys move and explanation.",
             "The move value must exactly match one supplied legal UCI move."
           ].join(" "),
-          text: { format: { type: "json_object" } },
+          text: {
+            format: {
+              type: "json_schema",
+              name: "chess_move",
+              strict: true,
+              schema: {
+                type: "object",
+                properties: {
+                  move: { type: "string" },
+                  explanation: { type: "string" }
+                },
+                required: ["move", "explanation"],
+                additionalProperties: false
+              }
+            }
+          },
           input: JSON.stringify({ fen, moveHistory, legalMoves })
         })
       });
