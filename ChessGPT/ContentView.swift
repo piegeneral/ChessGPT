@@ -328,6 +328,10 @@ struct ContentView: View {
 
         do {
             let status = try await ChatGPTConnectionClient(baseURL: coachServerURL).check()
+            if let connectionError = status.connectionError {
+                connectionMessage = connectionError
+                return
+            }
             guard status.ok else {
                 connectionMessage = "The server responded, but it did not report a healthy status."
                 return
@@ -337,7 +341,7 @@ struct ContentView: View {
                 return
             }
             guard status.openAIReachable == true else {
-                connectionMessage = status.connectionError ?? "The server has a key configured, but OpenAI did not accept the connection. Check the server key and project permissions."
+                connectionMessage = "The server has a key configured, but the OpenAI model test did not succeed. Check the server key, model access, and API project limits."
                 return
             }
             connectionIsReady = true
