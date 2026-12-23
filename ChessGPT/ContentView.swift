@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var chessboardModel = ChessboardModel(
         fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         perspective: .white,
+        validateMoves: true,
         allowOpponentMove: true
     )
 
