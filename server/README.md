@@ -47,7 +47,8 @@ The Render service cannot use OpenAI until you add the secret yourself. The key 
 
 ## Endpoints
 
-- `GET /health`: verifies the configured key by making a tiny real Responses API generation request. This consumes a small amount of API usage each time the user taps **Connect / Test API**.
+- `GET /health`: lightweight hosting-provider liveness check; it does not call OpenAI or consume model usage.
+- `GET /api/test`: verifies the configured key by making a tiny real Responses API generation request. This consumes a small amount of API usage each time the user taps **Connect / Test API**.
 - `POST /api/play`: asks OpenAI for a move from the ChessKit legal-move list and validates the returned move.
 - `POST /api/coach`: sends the current FEN, move history, and question to the AI coach.
 
