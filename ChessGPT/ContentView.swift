@@ -404,8 +404,8 @@ struct ContentView: View {
 
 /// Exact green-and-ivory palette from the requested ChessGPT board reference.
 private struct ChessGPTBoardColorScheme: ChessboardColorScheme {
-    let light = Color(red: 238 / 255, green: 238 / 255, blue: 210 / 255)
-    let dark = Color(red: 118 / 255, green: 150 / 255, blue: 86 / 255)
+    let light = Color(red: 238.0 / 255.0, green: 238.0 / 255.0, blue: 210.0 / 255.0)
+    let dark = Color(red: 118.0 / 255.0, green: 150.0 / 255.0, blue: 86.0 / 255.0)
     let label = Color(red: 118 / 255, green: 150 / 255, blue: 86 / 255)
     let selected = Color(red: 0.96, green: 0.91, blue: 0.28)
     let hinted = Color(red: 0.90, green: 0.62, blue: 0.20)
