@@ -76,7 +76,12 @@ app.use("/health", rateLimit({
   message: "Too many connection checks. Please wait and try again."
 }));
 
-app.get("/health", async (_req, res) => {
+app.get("/health", (_req, res) => {
+  // Hosting-provider liveness check: deliberately does not call OpenAI.
+  res.json({ ok: true, service: "ChessGPT coach and play server" });
+});
+
+app.get("/api/test", async (_req, res) => {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
@@ -88,9 +93,6 @@ app.get("/health", async (_req, res) => {
       connectionError: "The server owner has not configured OPENAI_API_KEY."
     });
   }
-
-  // A tiny Responses API call verifies authentication and actual model generation.
-  // This runs only when the user taps Connect / Test API.
   try {
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -105,7 +107,6 @@ app.get("/health", async (_req, res) => {
       }),
       signal: AbortSignal.timeout(20_000)
     });
-
     if (!upstream.ok) {
       const safeMessage = upstream.status === 401
         ? "OpenAI rejected the server API key."
@@ -115,48 +116,33 @@ app.get("/health", async (_req, res) => {
             ? "OpenAI rate limit or quota reached. Check the API project limits and billing."
             : `OpenAI model test failed (HTTP ${upstream.status}).`;
       return res.status(502).json({
-        ok: false,
-        service: "ChessGPT coach and play server",
-        openAIConfigured: true,
-        openAIReachable: false,
-        model: MODEL,
-        connectionError: safeMessage
+        ok: false, service: "ChessGPT coach and play server",
+        openAIConfigured: true, openAIReachable: false,
+        model: MODEL, connectionError: safeMessage
       });
     }
-
     const result = await upstream.json();
-    const generatedText = Array.isArray(result.output)
-      ? result.output.some((item) =>
-          item.type === "message" &&
-          Array.isArray(item.content) &&
-          item.content.some((part) => part.type === "output_text" && typeof part.text === "string")
-        )
-      : false;
-
+    const generatedText = Array.isArray(result.output) && result.output.some((item) =>
+      item.type === "message" &&
+      Array.isArray(item.content) &&
+      item.content.some((part) => part.type === "output_text" && typeof part.text === "string")
+    );
     if (!generatedText) {
       return res.status(502).json({
-        ok: false,
-        service: "ChessGPT coach and play server",
-        openAIConfigured: true,
-        openAIReachable: false,
+        ok: false, service: "ChessGPT coach and play server",
+        openAIConfigured: true, openAIReachable: false,
         model: MODEL,
         connectionError: "OpenAI responded, but the model test did not return text."
       });
     }
-
     return res.json({
-      ok: true,
-      service: "ChessGPT coach and play server",
-      openAIConfigured: true,
-      openAIReachable: true,
-      model: MODEL
+      ok: true, service: "ChessGPT coach and play server",
+      openAIConfigured: true, openAIReachable: true, model: MODEL
     });
   } catch {
     return res.status(502).json({
-      ok: false,
-      service: "ChessGPT coach and play server",
-      openAIConfigured: true,
-      openAIReachable: false,
+      ok: false, service: "ChessGPT coach and play server",
+      openAIConfigured: true, openAIReachable: false,
       model: MODEL,
       connectionError: "The server could not complete a test request to OpenAI."
     });
