@@ -1,0 +1,15 @@
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/project.xcworkspace/
+
+# Node
+node_modules/
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
