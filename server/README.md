@@ -14,22 +14,41 @@ cp .env.example .env
 npm start
 ```
 
-The server listens on port 3000 by default.
+The server listens on port 3000 by default. The iOS app requires HTTPS, so use a trusted HTTPS tunnel or deployed service when testing from the app.
 
-## Deployment
+## Deploy on Render
 
-Deploy the `server` directory as a Node.js service. Set these environment variables in the hosting provider's secret settings:
+The repository includes a root-level `render.yaml` Blueprint.
 
-- `OPENAI_API_KEY`: private OpenAI project key.
+1. In Render, create a new Blueprint and select this GitHub repository.
+2. Render will read `render.yaml` and create the ChessGPT web service.
+3. Open the service's **Environment** settings and add `OPENAI_API_KEY` as a secret value. Do not put the key in GitHub or in this file.
+4. Wait for the service to deploy, then copy its HTTPS `onrender.com` URL.
+5. In ChessGPT → Settings → ChatGPT API Connection, enter that URL and tap **Connect / Test API**.
+
+The Render service cannot use OpenAI until you add the secret yourself. The key is not required in the IPA.
+
+## Environment variables
+
+- `OPENAI_API_KEY`: private OpenAI project key; required.
 - `OPENAI_MODEL`: optional model name; defaults to `gpt-4.1-mini`.
 - `PORT`: normally supplied by the host.
+- `CORS_ORIGINS`: optional comma-separated browser origins. Native iOS requests do not normally send an Origin header.
 
-Never put the key in GitHub, the iOS app, screenshots, or chat messages. The repository ignores `.env`.
+## Security notes
+
+- The API key is read only from the server environment and is never returned to the client.
+- JSON request bodies are limited to 32 KB.
+- AI endpoints are limited to 12 requests per IP per minute; health checks are limited to 30 per IP per minute.
+- CORS is restricted to explicitly configured browser origins; native iOS requests without an Origin header are allowed.
+- Responses are not cached, and server error responses avoid returning upstream response bodies or secrets.
+- The included rate limiter is in-memory and per server instance. It is a basic abuse-control layer, not user authentication. For a public multi-instance service, add a shared rate-limit store and authenticated user sessions/API gateway before broad release. A token embedded in the IPA is not a secure substitute because it can be extracted.
+- Keep API spending limits and usage alerts configured in the OpenAI project.
 
 ## Endpoints
 
-- `GET /health`: checks the server and authenticates the configured key with OpenAI's models-list endpoint. It does not generate a completion.
+- `GET /health`: verifies the configured key by making a tiny real Responses API generation request. This consumes a small amount of API usage each time the user taps **Connect / Test API**.
 - `POST /api/play`: asks OpenAI for a move from the ChessKit legal-move list and validates the returned move.
 - `POST /api/coach`: sends the current FEN, move history, and question to the AI coach.
 
-After deployment, enter the service's HTTPS base URL in ChessGPT → Settings → ChatGPT API Connection and tap **Connect / Test API**. A successful test confirms that the backend can authenticate with OpenAI. Actual play and coaching requests use the configured model and may consume API usage.
+The API is billed separately from a ChatGPT subscription.
