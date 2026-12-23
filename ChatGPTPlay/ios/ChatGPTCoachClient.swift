@@ -33,7 +33,7 @@ struct ChatGPTCoachClient {
         }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode([String: String].self, from: data)["error"])
-                ?? "Coach request failed (HTTP \\(http.statusCode))."
+                ?? ("Coach request failed (HTTP " + String(http.statusCode) + ").")
             throw ChatGPTPlayError.server(message)
         }
         return try JSONDecoder().decode(ChatGPTCoachResponse.self, from: data).answer

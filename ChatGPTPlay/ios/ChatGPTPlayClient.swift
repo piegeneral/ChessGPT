@@ -51,7 +51,7 @@ struct ChatGPTPlayClient {
         }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode([String: String].self, from: data)["error"])
-                ?? "Play request failed (HTTP \\(http.statusCode))."
+                ?? ("Play request failed (HTTP " + String(http.statusCode) + ").")
             throw ChatGPTPlayError.server(message)
         }
         let result = try JSONDecoder().decode(ChatGPTPlayResponse.self, from: data)
